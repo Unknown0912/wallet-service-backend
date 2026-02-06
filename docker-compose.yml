@@ -1,0 +1,39 @@
+services:
+  db:
+    image: mysql:8.0
+    container_name: wallet_db
+    environment:
+      MYSQL_DATABASE: wallet_service
+      MYSQL_USER: wallet_user
+      MYSQL_PASSWORD: wallet_pass
+      MYSQL_ROOT_PASSWORD: rootpass
+    ports:
+      - "3307:3306"
+    volumes:
+      # Put schema + seed here (auto-runs on first container init)
+      - ./docker/db/init:/docker-entrypoint-initdb.d
+      - db_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-prootpass"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  app:
+    build: .
+    container_name: wallet_app
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      # These override your application.properties if you reference env vars
+      SPRING_DATASOURCE_URL: jdbc:mysql://db:3306/wallet_service?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC
+      SPRING_DATASOURCE_USERNAME: wallet_user
+      SPRING_DATASOURCE_PASSWORD: wallet_pass
+      SPRING_JPA_HIBERNATE_DDL_AUTO: validate
+      SPRING_SQL_INIT_MODE: never
+    ports:
+      - "8080:8080"
+
+volumes:
+  db_data:
